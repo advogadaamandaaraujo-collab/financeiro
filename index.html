@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Financeiro — Amanda</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Cabeçalho fixo no topo -->
+  <header class="header">
+    <h1 id="page-title">Início</h1>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span id="month-label" class="month-label"></span>
+      <button onclick="irPara('categorias')" id="nav-categorias"
+              title="Categorias" class="btn-ghost icon-btn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Conteúdo principal -->
+  <main class="main-content">
+
+    <!-- ===== TELA 1: DASHBOARD ===== -->
+    <section id="screen-dashboard" class="screen active">
+
+      <div class="summary-cards">
+        <div class="card card-income">
+          <span class="card-label">Receita do mês</span>
+          <span class="card-value" id="dash-receita">R$ 0,00</span>
+        </div>
+        <div class="card card-expense">
+          <span class="card-label">Gasto do mês</span>
+          <span class="card-value" id="dash-gasto">R$ 0,00</span>
+        </div>
+        <div class="card card-balance">
+          <span class="card-label">Saldo estimado do mês</span>
+          <span class="card-value" id="dash-saldo">R$ 0,00</span>
+        </div>
+      </div>
+
+      <!-- Alertas -->
+      <div id="dash-alerts"></div>
+
+      <!-- Atalhos Fase 2 -->
+      <div class="dash-shortcuts">
+        <button class="shortcut-card" onclick="irPara('analise')">
+          <span class="shortcut-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="4" height="8"/><rect x="10" y="8" width="4" height="12"/><rect x="17" y="4" width="4" height="16"/></svg>
+          </span>
+          <span class="shortcut-label">Análise</span>
+          <span class="shortcut-sub">Gráficos e tendências</span>
+        </button>
+        <button class="shortcut-card" onclick="irPara('metas')">
+          <span class="shortcut-icon" style="color:var(--success)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+          </span>
+          <span class="shortcut-label">Metas</span>
+          <span class="shortcut-sub" id="dash-metas-resumo">Reserva e apê</span>
+        </button>
+      </div>
+
+      <!-- Gastos por categoria -->
+      <div class="section-title">Gastos por categoria este mês</div>
+      <div id="dash-categorias" class="category-overview"></div>
+
+      <!-- Últimos lançamentos -->
+      <div class="section-title">Últimos lançamentos</div>
+      <div id="dash-recentes" class="transaction-list"></div>
+
+      <!-- Atualizar saldo Santander -->
+      <div class="saldo-update">
+        <button onclick="abrirModalSaldo()" class="btn-secondary">
+          Atualizar saldo Santander
+        </button>
+      </div>
+    </section>
+
+    <!-- ===== TELA 2: NOVO LANÇAMENTO ===== -->
+    <section id="screen-lancamento" class="screen">
+
+      <!-- Comprovante: upload assistido -->
+      <button class="comprovante-toggle" onclick="toggleComprovante()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        Anexar comprovante (opcional)
+      </button>
+
+      <div id="comprovante-area" class="comprovante-area hidden">
+        <div class="form-group" style="margin-bottom:0">
+          <label for="comprovante-file">Foto ou imagem do comprovante</label>
+          <input type="file" id="comprovante-file" accept="image/*" capture="environment">
+        </div>
+        <img id="comprovante-preview" class="comprovante-preview hidden" alt="Comprovante">
+        <div id="comprovante-sugestoes" class="comprovante-sugestoes"></div>
+      </div>
+
+      <form id="form-lancamento" onsubmit="salvarLancamento(event)">
+
+        <div class="form-group">
+          <label>Tipo</label>
+          <div class="toggle-group">
+            <button type="button" class="toggle-btn active" id="btn-gasto" onclick="setTipo('gasto')">
+              Gasto
+            </button>
+            <button type="button" class="toggle-btn" id="btn-receita" onclick="setTipo('receita')">
+              Receita
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="input-valor">Valor (R$)</label>
+          <input type="number" id="input-valor" step="0.01" min="0.01"
+                 placeholder="0,00" inputmode="decimal" required>
+        </div>
+
+        <div class="form-group">
+          <label for="input-categoria">Categoria</label>
+          <select id="input-categoria" onchange="atualizarSubcategorias()" required>
+            <option value="">Selecione...</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="grupo-subcategoria" style="display:none">
+          <label for="input-subcategoria">Subcategoria</label>
+          <select id="input-subcategoria">
+            <option value="">Nenhuma</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="input-data">Data</label>
+          <input type="date" id="input-data" required>
+        </div>
+
+        <div class="form-group">
+          <label for="input-conta">Conta</label>
+          <select id="input-conta" required>
+            <option value="">Selecione...</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="input-descricao">Descrição (opcional)</label>
+          <input type="text" id="input-descricao" placeholder="Ex: Mercado Extra">
+        </div>
+
+        <button type="submit" id="btn-submit-lancamento" class="btn-primary">Salvar Lançamento</button>
+      </form>
+    </section>
+
+    <!-- ===== TELA 3: AGENDA DO MÊS ===== -->
+    <section id="screen-agenda" class="screen">
+      <div class="agenda-nav">
+        <button onclick="mudarMesAgenda(-1)" class="btn-nav">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <span id="agenda-mes-label"></span>
+        <button onclick="mudarMesAgenda(1)" class="btn-nav">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+
+      <!-- Controles: add + toggle de vista -->
+      <div class="agenda-controls">
+        <button onclick="abrirModalPagamentoFixo()" class="agenda-add-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Pagamento
+        </button>
+        <div class="agenda-view-toggle">
+          <button id="view-lista" class="view-btn active" onclick="toggleAgendaView('lista')" title="Lista">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          </button>
+          <button id="view-grade" class="view-btn" onclick="toggleAgendaView('grade')" title="Grade">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="agenda-summary">
+        <div class="agenda-sum-item">
+          <span class="agenda-sum-label">Pago</span>
+          <strong id="agenda-pago" class="agenda-sum-pago">R$ 0,00</strong>
+        </div>
+        <div class="agenda-sum-sep"></div>
+        <div class="agenda-sum-item">
+          <span class="agenda-sum-label">Pendente</span>
+          <strong id="agenda-pendente" class="agenda-sum-pendente">R$ 0,00</strong>
+        </div>
+        <div class="agenda-sum-sep"></div>
+        <div class="agenda-sum-item">
+          <span class="agenda-sum-label">Total</span>
+          <strong id="agenda-total">R$ 0,00</strong>
+        </div>
+      </div>
+      <div id="agenda-lista" class="agenda-list"></div>
+    </section>
+
+    <!-- ===== TELA 4: VISÃO DIÁRIA ===== -->
+    <section id="screen-diario" class="screen">
+      <div class="tab-group">
+        <button onclick="irPara('semanal')" class="tab-btn" id="tab-semanal2">Por semana</button>
+        <button onclick="irPara('diario')"  class="tab-btn active" id="tab-diario2">Por dia</button>
+      </div>
+      <div class="date-nav">
+        <button onclick="mudarDia(-1)" class="btn-nav">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <input type="date" id="diario-data" onchange="renderDiario()">
+        <button onclick="mudarDia(1)" class="btn-nav">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+      <div class="day-total">
+        Total de gastos: <strong id="diario-total">R$ 0,00</strong>
+      </div>
+      <div id="diario-lista" class="transaction-list"></div>
+    </section>
+
+    <!-- ===== TELA 5: VISÃO SEMANAL ===== -->
+    <section id="screen-semanal" class="screen">
+      <div class="tab-group">
+        <button onclick="irPara('semanal')" class="tab-btn active" id="tab-semanal">Por semana</button>
+        <button onclick="irPara('diario')"  class="tab-btn"        id="tab-diario">Por dia</button>
+      </div>
+      <div class="date-nav">
+        <button onclick="mudarSemana(-1)" class="btn-nav">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <span id="semanal-label"></span>
+        <button onclick="mudarSemana(1)" class="btn-nav">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+      <div id="semanal-alerta-alim" class="alert-box hidden"></div>
+      <div class="day-total">
+        Total de gastos: <strong id="semanal-total">R$ 0,00</strong>
+      </div>
+      <div class="section-title">Por categoria</div>
+      <div id="semanal-categorias" class="category-bars"></div>
+      <div class="section-title">Lançamentos da semana</div>
+      <div id="semanal-lista" class="transaction-list"></div>
+    </section>
+
+    <!-- ===== TELA 6: VISÃO MENSAL ===== -->
+    <section id="screen-mensal" class="screen">
+      <div class="date-nav">
+        <button onclick="mudarMesMensal(-1)" class="btn-nav">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <span id="mensal-label"></span>
+        <button onclick="mudarMesMensal(1)" class="btn-nav">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+      <div class="monthly-summary">
+        <div class="monthly-row">
+          <span>Receita total</span>
+          <span id="mensal-receita" class="value-positive">R$ 0,00</span>
+        </div>
+        <div class="monthly-row">
+          <span>Gasto total</span>
+          <span id="mensal-gasto" class="value-negative">R$ 0,00</span>
+        </div>
+        <div class="monthly-row highlight">
+          <span>Saldo do mês</span>
+          <span id="mensal-saldo">R$ 0,00</span>
+        </div>
+      </div>
+      <div class="section-title">Por categoria</div>
+      <div id="mensal-categorias" class="category-bars"></div>
+      <div class="section-title">Todos os lançamentos</div>
+      <div id="mensal-lista" class="transaction-list"></div>
+    </section>
+
+    <!-- ===== TELA 7: CATEGORIAS ===== -->
+    <section id="screen-categorias" class="screen">
+      <button onclick="abrirModalCategoria('gasto')" class="btn-primary btn-full">
+        + Nova Categoria de Gasto
+      </button>
+      <button onclick="abrirModalCategoria('receita')" class="btn-secondary btn-full" style="margin-top:8px">
+        + Nova Categoria de Receita
+      </button>
+      <div id="categorias-lista" class="categories-list"></div>
+    </section>
+
+    <!-- ===== TELA 8: ANÁLISE (GRÁFICOS) ===== -->
+    <section id="screen-analise" class="screen">
+      <div class="analise-nav">
+        <button onclick="mudarMesAnalise(-1)" class="btn-nav">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <span id="analise-label"></span>
+        <button onclick="mudarMesAnalise(1)" class="btn-nav">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+
+      <!-- Stats rápidos -->
+      <div id="analise-stats" class="analise-stats"></div>
+
+      <!-- Donut — gastos por categoria -->
+      <div class="chart-card">
+        <div class="chart-card-title">Gastos por categoria</div>
+        <div id="analise-donut"></div>
+      </div>
+
+      <!-- Barras — evolução 6 meses -->
+      <div class="chart-card">
+        <div class="chart-card-title">Evolução — últimos 6 meses</div>
+        <div id="analise-barras"></div>
+      </div>
+    </section>
+
+    <!-- ===== TELA 9: METAS ===== -->
+    <section id="screen-metas" class="screen">
+      <div class="section-title" style="margin-top:4px">Seu dinheiro guardado</div>
+      <div id="metas-lista"></div>
+    </section>
+
+  </main>
+
+  <!-- Navegação inferior -->
+  <nav class="bottom-nav">
+    <button onclick="irPara('dashboard')" class="nav-btn active" id="nav-dashboard">
+      <span class="nav-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <polyline points="9 22 9 12 15 12 15 22"/>
+        </svg>
+      </span>
+      <span class="nav-label">Início</span>
+    </button>
+    <button onclick="irPara('lancamento')" class="nav-btn" id="nav-lancamento">
+      <span class="nav-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+      </span>
+      <span class="nav-label">Lançar</span>
+    </button>
+    <button onclick="irPara('agenda')" class="nav-btn" id="nav-agenda">
+      <span class="nav-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+      </span>
+      <span class="nav-label">Agenda</span>
+    </button>
+    <button onclick="irPara('analise')" class="nav-btn" id="nav-analise">
+      <span class="nav-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="12" width="4" height="8"/>
+          <rect x="10" y="8" width="4" height="12"/>
+          <rect x="17" y="4" width="4" height="16"/>
+        </svg>
+      </span>
+      <span class="nav-label">Análise</span>
+    </button>
+    <button onclick="irPara('metas')" class="nav-btn" id="nav-metas">
+      <span class="nav-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <circle cx="12" cy="12" r="6"/>
+          <circle cx="12" cy="12" r="2"/>
+        </svg>
+      </span>
+      <span class="nav-label">Metas</span>
+    </button>
+  </nav>
+
+  <!-- ===== MODAIS ===== -->
+
+  <!-- Modal: Saldo Santander -->
+  <div id="modal-saldo" class="modal hidden" onclick="fecharModalFora(event,'modal-saldo')">
+    <div class="modal-box">
+      <h3>Saldo atual — Santander</h3>
+      <p>Informe o saldo atual da sua conta corrente. O app vai avisar quando passar de R$ 1.500 (o excedente vai pro cofrinho).</p>
+      <div class="form-group">
+        <label>Saldo (R$)</label>
+        <input type="number" id="modal-saldo-valor" step="0.01" min="0"
+               placeholder="0,00" inputmode="decimal">
+      </div>
+      <div class="modal-actions">
+        <button onclick="fecharModal('modal-saldo')" class="btn-secondary">Cancelar</button>
+        <button onclick="salvarSaldoSantander()" class="btn-primary" style="width:auto;padding:10px 20px">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Nova / Editar Categoria -->
+  <div id="modal-categoria" class="modal hidden" onclick="fecharModalFora(event,'modal-categoria')">
+    <div class="modal-box">
+      <h3 id="modal-cat-titulo">Nova Categoria</h3>
+      <div class="form-group">
+        <label>Nome</label>
+        <input type="text" id="modal-cat-nome" placeholder="Ex: Pet, Beleza…">
+      </div>
+      <div class="form-group">
+        <label>Cor</label>
+        <input type="color" id="modal-cat-cor" value="#6b7280">
+      </div>
+      <div class="form-group">
+        <label>Subcategorias (uma por linha)</label>
+        <textarea id="modal-cat-subcats" rows="4"
+                  placeholder="Mercado&#10;Restaurante&#10;Delivery"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button onclick="fecharModal('modal-categoria')" class="btn-secondary">Cancelar</button>
+        <button onclick="salvarCategoria()" class="btn-primary" style="width:auto;padding:10px 20px">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Confirmação genérica -->
+  <div id="modal-confirmacao" class="modal hidden" onclick="fecharModalFora(event,'modal-confirmacao')">
+    <div class="modal-box">
+      <h3 id="modal-conf-titulo">Confirmar</h3>
+      <p id="modal-conf-texto"></p>
+      <div class="modal-actions">
+        <button onclick="fecharModal('modal-confirmacao')" class="btn-secondary">Cancelar</button>
+        <button id="modal-conf-btn" class="btn-danger">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Ver / Editar / Apagar lançamento -->
+  <div id="modal-lancamento" class="modal hidden" onclick="fecharModalFora(event,'modal-lancamento')">
+    <div class="modal-box">
+      <h3>Lançamento</h3>
+      <div id="modal-lanc-detalhes"></div>
+      <div class="modal-actions">
+        <button onclick="fecharModal('modal-lancamento')" class="btn-secondary">Fechar</button>
+        <button id="modal-lanc-editar" class="btn-ghost" style="width:auto;padding:10px 20px">Editar</button>
+        <button id="modal-lanc-apagar" class="btn-danger">Apagar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Novo / Editar Pagamento Fixo -->
+  <div id="modal-pagamento-fixo" class="modal hidden" onclick="fecharModalFora(event,'modal-pagamento-fixo')">
+    <div class="modal-box">
+      <h3 id="modal-pf-titulo">Novo Pagamento Fixo</h3>
+      <div class="form-group">
+        <label for="pf-descricao">Descrição</label>
+        <input type="text" id="pf-descricao" placeholder="Ex: Aluguel, Netflix…">
+      </div>
+      <div class="form-group">
+        <label for="pf-valor">Valor (R$)</label>
+        <input type="number" id="pf-valor" step="0.01" min="0.01"
+               placeholder="0,00" inputmode="decimal">
+      </div>
+      <div class="form-group">
+        <label for="pf-dia">Dia do mês (1–31)</label>
+        <input type="number" id="pf-dia" min="1" max="31"
+               placeholder="Ex: 5" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label for="pf-conta">Conta</label>
+        <select id="pf-conta">
+          <option value="">Selecione...</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="pf-categoria">Categoria</label>
+        <select id="pf-categoria">
+          <option value="">Selecione...</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="pf-subcategoria">Subcategoria (opcional)</label>
+        <input type="text" id="pf-subcategoria" placeholder="Ex: Netflix, Aluguel…">
+      </div>
+      <div class="modal-actions">
+        <button onclick="fecharModal('modal-pagamento-fixo')" class="btn-secondary">Cancelar</button>
+        <button onclick="salvarPagamentoFixo()" class="btn-primary" style="width:auto;padding:10px 20px">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Honorários 50/30/20 -->
+  <div id="modal-honorarios" class="modal hidden" onclick="fecharModalFora(event,'modal-honorarios')">
+    <div class="modal-box">
+      <h3>Distribuição dos Honorários</h3>
+      <p>Você recebeu <strong id="hon-total"></strong> em honorários. Sugestão de distribuição:</p>
+      <div id="hon-split" class="honorarios-split"></div>
+      <div class="modal-actions" style="flex-wrap:wrap;gap:8px">
+        <button onclick="fecharModal('modal-honorarios')" class="btn-secondary">Só registrar receita</button>
+        <button onclick="registrarDistribuicaoHonorarios()" class="btn-primary" style="width:auto;padding:10px 20px">
+          Registrar distribuição
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Depositar / Retirar de Meta -->
+  <div id="modal-meta" class="modal hidden" onclick="fecharModalFora(event,'modal-meta')">
+    <div class="modal-box">
+      <h3 id="modal-meta-titulo">Depositar na Meta</h3>
+      <input type="hidden" id="modal-meta-id">
+      <input type="hidden" id="modal-meta-tipo">
+      <div class="form-group">
+        <label for="modal-meta-valor">Valor (R$)</label>
+        <input type="number" id="modal-meta-valor" step="0.01" min="0.01"
+               placeholder="0,00" inputmode="decimal">
+      </div>
+      <div class="form-group">
+        <label for="modal-meta-desc">Descrição (opcional)</label>
+        <input type="text" id="modal-meta-desc" placeholder="Ex: Salário de maio">
+      </div>
+      <div class="form-group">
+        <label for="modal-meta-data">Data</label>
+        <input type="date" id="modal-meta-data">
+      </div>
+      <div class="modal-actions">
+        <button onclick="fecharModal('modal-meta')" class="btn-secondary">Cancelar</button>
+        <button onclick="salvarMovimentoMeta()" class="btn-primary" style="width:auto;padding:10px 20px">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast (mensagem rápida) -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
