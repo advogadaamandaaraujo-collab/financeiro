@@ -8,11 +8,19 @@
 </head>
 <body>
 
+  <!-- Loading screen (Firebase sync) -->
+  <div id="loading-screen" class="loading-screen">
+    <div class="loading-spinner"></div>
+    <p id="loading-msg" class="loading-msg">Carregando...</p>
+    <p class="loading-sub">Financeiro Amanda</p>
+  </div>
+
   <!-- Cabeçalho fixo no topo -->
   <header class="header">
     <h1 id="page-title">Início</h1>
     <div style="display:flex;align-items:center;gap:8px">
       <span id="month-label" class="month-label"></span>
+      <span id="fb-status" class="fb-status off" title="Firebase não configurado"></span>
       <button onclick="irPara('categorias')" id="nav-categorias"
               title="Categorias" class="btn-ghost icon-btn">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -93,7 +101,7 @@
       <div id="comprovante-area" class="comprovante-area hidden">
         <div class="form-group" style="margin-bottom:0">
           <label for="comprovante-file">Foto ou imagem do comprovante</label>
-          <input type="file" id="comprovante-file" accept="image/*" capture="environment">
+          <input type="file" id="comprovante-file" accept="image/*">
         </div>
         <img id="comprovante-preview" class="comprovante-preview hidden" alt="Comprovante">
         <div id="comprovante-sugestoes" class="comprovante-sugestoes"></div>
@@ -319,7 +327,9 @@
 
     <!-- ===== TELA 9: METAS ===== -->
     <section id="screen-metas" class="screen">
-      <div class="section-title" style="margin-top:4px">Seu dinheiro guardado</div>
+      <button onclick="abrirModalMetaCrud()" class="btn-primary btn-full" style="margin-bottom:16px">
+        + Nova Meta
+      </button>
       <div id="metas-lista"></div>
     </section>
 
@@ -528,9 +538,49 @@
     </div>
   </div>
 
+  <!-- Modal: Criar / Editar Meta -->
+  <div id="modal-meta-crud" class="modal hidden" onclick="fecharModalFora(event,'modal-meta-crud')">
+    <div class="modal-box">
+      <h3 id="modal-mcrud-titulo">Nova Meta</h3>
+      <div class="form-group">
+        <label for="mcrud-nome">Nome da meta</label>
+        <input type="text" id="mcrud-nome" placeholder="Ex: Entrada do Apê, Viagem…">
+      </div>
+      <div class="form-group">
+        <label for="mcrud-desc">Descrição (opcional)</label>
+        <input type="text" id="mcrud-desc" placeholder="Ex: Cofrinho PicPay">
+      </div>
+      <div class="form-group">
+        <label for="mcrud-alvo">Valor total da meta (R$)</label>
+        <input type="number" id="mcrud-alvo" step="0.01" min="1"
+               placeholder="Ex: 70000" inputmode="decimal">
+      </div>
+      <div class="form-group">
+        <label for="mcrud-saldo-inicial">Já tenho guardado (R$)</label>
+        <input type="number" id="mcrud-saldo-inicial" step="0.01" min="0"
+               placeholder="0,00" inputmode="decimal">
+      </div>
+      <div class="form-group">
+        <label for="mcrud-prazo">Prazo (opcional)</label>
+        <input type="date" id="mcrud-prazo">
+      </div>
+      <div class="form-group">
+        <label for="mcrud-cor">Cor</label>
+        <input type="color" id="mcrud-cor" value="#4f9cf9">
+      </div>
+      <div class="modal-actions">
+        <button onclick="fecharModal('modal-meta-crud')" class="btn-secondary">Cancelar</button>
+        <button onclick="salvarMetaCrud()" class="btn-primary" style="width:auto;padding:10px 20px">Salvar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast (mensagem rápida) -->
   <div id="toast" class="toast hidden"></div>
 
+  <!-- Firebase SDK — necessário para sincronização entre dispositivos -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -1424,3 +1424,66 @@ input, select, textarea { font-family: inherit; }
 .shortcut-icon { color: var(--primary); }
 .shortcut-label { font-size: 12px; font-weight: 700; color: var(--text); }
 .shortcut-sub   { font-size: 11px; color: var(--text-muted); }
+
+/* ===== LOADING SCREEN (Firebase sync) ===== */
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  z-index: 9999;
+}
+.loading-screen.hidden { display: none; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-spinner {
+  width: 44px;
+  height: 44px;
+  border: 3px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin .75s linear infinite;
+}
+.loading-msg { font-size: 14px; font-weight: 700; color: var(--text); }
+.loading-sub { font-size: 12px; color: var(--text-muted); }
+
+.loading-status {
+  font-size: 11px;
+  color: var(--text-dim);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 4px 14px;
+}
+
+/* ===== BADGE FIXO (pagamentos fixos na lista) ===== */
+.badge-fixo {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--primary);
+  background: var(--primary-glow);
+  border: 1px solid rgba(79,156,249,.3);
+  border-radius: 4px;
+  padding: 1px 5px;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+
+/* ===== STATUS FIREBASE no header ===== */
+.fb-status {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 4px;
+  flex-shrink: 0;
+}
+.fb-status.ok      { background: var(--success); }
+.fb-status.off     { background: var(--text-dim); }
+.fb-status.syncing { background: var(--warning); animation: spin .75s linear infinite; border: none; }

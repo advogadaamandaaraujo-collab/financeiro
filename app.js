@@ -63,6 +63,133 @@ function iconCat(nome) {
   return icon(mapa[nome] || 'wallet');
 }
 
+// ============================================================
+//  FIREBASE — CONFIGURAÇÃO
+//  ▼▼▼ COLE SUAS CREDENCIAIS AQUI ▼▼▼
+// ============================================================
+const FIREBASE_CONFIG = {
+  apiKey:            "AIzaSyAtzn6KmXVLMffzxy22xxqhYroPB2W_xL0",
+  authDomain:        "financeiro-amanda.firebaseapp.com",
+  databaseURL:       "https://financeiro-amanda-default-rtdb.firebaseio.com",
+  projectId:         "financeiro-amanda",
+  storageBucket:     "financeiro-amanda.firebasestorage.app",
+  messagingSenderId: "571292967023",
+  appId:             "1:571292967023:web:39c36475bc1da450b96d9a",
+};
+const FIREBASE_CAMINHO = 'financeiro'; // Caminho no banco
+// ▲▲▲ FIM DO BLOCO DE CONFIGURAÇÃO ▲▲▲
+
+let db = null; // referência ao Firebase Database
+
+function firebaseAtivo() {
+  return db !== null;
+}
+
+function firebaseConfigurado() {
+  return FIREBASE_CONFIG.apiKey && !FIREBASE_CONFIG.apiKey.startsWith('COLE_');
+}
+
+async function iniciarFirebase() {
+  if (!firebaseConfigurado()) {
+    console.info('[Firebase] Credenciais não configuradas — rodando só com localStorage.');
+    atualizarStatusFB('off');
+    return;
+  }
+  try {
+    if (typeof firebase === 'undefined') {
+      console.warn('[Firebase] SDK não carregado — verifique os scripts no index.html.');
+      atualizarStatusFB('off');
+      return;
+    }
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    db = firebase.database();
+    await sincronizarDoFirebase();
+    configurarListenerFirebase();
+    atualizarStatusFB('ok');
+  } catch (e) {
+    console.warn('[Firebase] Erro ao iniciar:', e.message);
+    db = null;
+    atualizarStatusFB('off');
+  }
+}
+
+async function sincronizarDoFirebase() {
+  if (!db) return;
+  atualizarStatusFB('syncing');
+  mostrarLoading(true, 'Sincronizando dados...');
+  try {
+    const snap = await Promise.race([
+      db.ref(FIREBASE_CAMINHO).once('value'),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 6000)),
+    ]);
+    const dados = snap.val();
+    if (dados) {
+      Object.entries(dados).forEach(([k, v]) => {
+        localStorage.setItem(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
+      });
+      console.info('[Firebase] Sincronização concluída.');
+    }
+    atualizarStatusFB('ok');
+  } catch (e) {
+    console.warn('[Firebase] Sync falhou (offline?):', e.message);
+    atualizarStatusFB('off');
+  }
+}
+
+function configurarListenerFirebase() {
+  if (!db) return;
+  let primeiraVez = true;
+  db.ref(FIREBASE_CAMINHO).on('value', snap => {
+    if (primeiraVez) { primeiraVez = false; return; } // ignora o disparo inicial
+    const dados = snap.val();
+    if (!dados) return;
+    let alterou = false;
+    Object.entries(dados).forEach(([k, v]) => {
+      const atual = localStorage.getItem(k);
+      const novo  = typeof v === 'object' ? JSON.stringify(v) : String(v);
+      if (atual !== novo) { localStorage.setItem(k, novo); alterou = true; }
+    });
+    if (alterou) {
+      console.info('[Firebase] Atualização recebida de outro dispositivo.');
+      rerenderTelaAtual();
+      atualizarStatusFB('ok');
+    }
+  });
+}
+
+function rerenderTelaAtual() {
+  const id = document.querySelector('.screen.active')?.id?.replace('screen-', '');
+  const renders = { dashboard:renderDashboard, agenda:renderAgenda, diario:renderDiario,
+                    semanal:renderSemanal, mensal:renderMensal, categorias:renderCategorias,
+                    analise:renderAnalise, metas:renderMetas };
+  if (id && renders[id]) renders[id]();
+}
+
+function salvarFirebase(chave, valor) {
+  if (!db) return;
+  db.ref(`${FIREBASE_CAMINHO}/${chave}`).set(valor)
+    .catch(e => console.warn('[Firebase] Erro ao salvar:', chave, e));
+}
+
+function mostrarLoading(visivel, msg = 'Carregando...') {
+  const el = document.getElementById('loading-screen');
+  if (!el) return;
+  if (visivel) {
+    document.getElementById('loading-msg').textContent = msg;
+    el.classList.remove('hidden');
+  } else {
+    el.classList.add('hidden');
+  }
+}
+
+function atualizarStatusFB(estado) {
+  const el = document.getElementById('fb-status');
+  if (!el) return;
+  el.className = `fb-status ${estado}`;
+  el.title = estado === 'ok' ? 'Firebase conectado' :
+             estado === 'syncing' ? 'Sincronizando...' : 'Firebase offline / não configurado';
+}
+
 // ===== DADOS INICIAIS =====
 
 const CATEGORIAS_INICIAIS = [
@@ -119,11 +246,14 @@ let agendaView       = 'lista';
 let categoriaEditando = null;
 let editandoId       = null;
 let fixoEditando     = null;
+let metaCrudEditando = null;
 
 // ===== INICIALIZAÇÃO =====
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  mostrarLoading(true, 'Carregando...');
   inicializarLocalStorage();
   migrar();
+  await iniciarFirebase();
   configurarDataPadrao();
   preencherSelects();
   initComprovante();
@@ -137,6 +267,7 @@ document.addEventListener('DOMContentLoaded', () => {
   renderMetas();
   verificarAlertas();
   atualizarLabelMes();
+  mostrarLoading(false);
 });
 
 function inicializarLocalStorage() {
@@ -176,6 +307,7 @@ function migrar() {
   salvar('pagamentos_fixos', fixos);
 
   localStorage.setItem('migVersion', '2');
+  salvarFirebase('migVersion', '2');
 }
 
 function configurarDataPadrao() {
@@ -191,7 +323,10 @@ function atualizarLabelMes() {
 }
 
 // ===== LOCALSTORAGE =====
-function salvar(chave, valor) { localStorage.setItem(chave, JSON.stringify(valor)); }
+function salvar(chave, valor) {
+  localStorage.setItem(chave, JSON.stringify(valor));
+  salvarFirebase(chave, valor);
+}
 
 function carregar(chave) {
   try { return JSON.parse(localStorage.getItem(chave)); }
@@ -235,21 +370,82 @@ function mesOffset(offset) {
 
 // ===== FILTROS =====
 function lancamentosDoMes(ano, mes) {
-  return getLancamentos().filter(l => {
+  const reais = getLancamentos().filter(l => {
     const d = parseLocal(l.data);
     return d.getFullYear() === ano && d.getMonth() === mes;
   });
+
+  // Pagamentos fixos marcados como pagos viram transações virtuais
+  const statusKey = `agenda_${ano}_${mes}`;
+  const status    = carregar(statusKey) || {};
+  const diasNoMes = new Date(ano, mes + 1, 0).getDate();
+  const virtuais  = getPagamentosFixos()
+    .filter(f => status[f.id])
+    .map(f => ({
+      id:           `fixo_${f.id}_${ano}_${mes}`,
+      tipo:         'gasto',
+      valor:        f.valor,
+      categoria:    f.categoria,
+      subcategoria: f.subcategoria || '',
+      data:         toISO(new Date(ano, mes, Math.min(f.dia, diasNoMes))),
+      conta:        f.conta,
+      descricao:    f.descricao,
+      _fixo:        true,
+    }));
+
+  return [...reais, ...virtuais];
+}
+
+// Retorna fixos pagos cujo dia cai dentro do intervalo [inicio, fim]
+function fixosPagosNoIntervalo(inicio, fim) {
+  const virtuais = [];
+  // Coleta todos os pares ano/mês que o intervalo toca
+  const meses = new Set();
+  meses.add(`${inicio.getFullYear()}_${inicio.getMonth()}`);
+  meses.add(`${fim.getFullYear()}_${fim.getMonth()}`);
+  // Para intervalos que cruzam mais de um mês (raro mas possível)
+  const tmp = new Date(inicio.getFullYear(), inicio.getMonth() + 1, 1);
+  while (tmp <= fim) {
+    meses.add(`${tmp.getFullYear()}_${tmp.getMonth()}`);
+    tmp.setMonth(tmp.getMonth() + 1);
+  }
+
+  meses.forEach(key => {
+    const [ano, mes] = key.split('_').map(Number);
+    const status     = carregar(`agenda_${ano}_${mes}`) || {};
+    const diasNoMes  = new Date(ano, mes + 1, 0).getDate();
+    getPagamentosFixos()
+      .filter(f => status[f.id])
+      .forEach(f => {
+        const dataISO = toISO(new Date(ano, mes, Math.min(f.dia, diasNoMes)));
+        const dataD   = parseLocal(dataISO);
+        if (dataD >= inicio && dataD <= fim) {
+          virtuais.push({
+            id: `fixo_${f.id}_${ano}_${mes}`,
+            tipo: 'gasto', valor: f.valor, categoria: f.categoria,
+            subcategoria: f.subcategoria || '', data: dataISO,
+            conta: f.conta, descricao: f.descricao, _fixo: true,
+          });
+        }
+      });
+  });
+  return virtuais;
 }
 
 function lancamentosDaSemana(dataRef) {
   const { inicio, fim } = semanaContendo(dataRef);
-  return getLancamentos().filter(l => {
+  const reais = getLancamentos().filter(l => {
     const d = parseLocal(l.data);
     return d >= inicio && d <= fim;
   });
+  return [...reais, ...fixosPagosNoIntervalo(inicio, fim)];
 }
 
-function lancamentosDoDia(isoStr) { return getLancamentos().filter(l => l.data === isoStr); }
+function lancamentosDoDia(isoStr) {
+  const reais = getLancamentos().filter(l => l.data === isoStr);
+  const d = parseLocal(isoStr);
+  return [...reais, ...fixosPagosNoIntervalo(d, d)];
+}
 
 // ===== FORMATAÇÃO =====
 function R$(v) { return v.toLocaleString('pt-BR', { style:'currency', currency:'BRL' }); }
@@ -333,6 +529,23 @@ function salvarLancamento(e) {
 
   if (!valor || valor <= 0 || !categoria || !data || !conta) {
     toast('Preencha todos os campos obrigatórios.'); return;
+  }
+
+  // Aviso: possível duplicação com pagamento fixo já marcado como pago
+  if (!editandoId && tipoAtual === 'gasto') {
+    const [anoL, mesL] = data.split('-').map(Number);
+    const statusMes = carregar(`agenda_${anoL}_${mesL - 1}`) || {};
+    const fixoJaPago = getPagamentosFixos().find(f =>
+      statusMes[f.id] &&
+      f.descricao.toLowerCase() === descricao.toLowerCase() &&
+      Math.abs(f.valor - valor) < 0.01
+    );
+    if (fixoJaPago) {
+      confirmar('Possível duplicação',
+        `"${fixoJaPago.descricao}" já está marcado como pago na Agenda deste mês. Deseja registrar mesmo assim?`,
+        () => { fecharModal('modal-confirmacao'); gravarLancamento(valor, categoria, subcategoria, data, conta, descricao); });
+      return;
+    }
   }
 
   // Aviso: gasto alto fora dos fixos (só em modo novo, não em edição)
@@ -447,6 +660,8 @@ function renderDashboard() {
   document.getElementById('dash-recentes').innerHTML = recentes.length
     ? recentes.map(l => itemLancamento(l)).join('')
     : emptyState(icon('list',36), 'Nenhum lançamento ainda.');
+
+  atualizarAtalhoMetas();
 }
 
 // ===== AGENDA =====
@@ -812,6 +1027,7 @@ function salvarSaldoSantander() {
   const v = parseFloat(document.getElementById('modal-saldo-valor').value);
   if (isNaN(v) || v < 0) { toast('Digite um valor válido.'); return; }
   localStorage.setItem('saldo_santander', v.toString());
+  salvarFirebase('saldo_santander', v.toString());
   fecharModal('modal-saldo');
   verificarAlertas();
   toast(`Saldo Santander: ${R$(v)}`);
@@ -916,15 +1132,17 @@ function barraCategoria(cat, valor, maxVal, limite) {
 }
 
 function itemLancamento(l) {
-  const cor  = getCorCat(l.categoria);
-  const desc = l.descricao || l.subcategoria || l.categoria;
+  const cor      = getCorCat(l.categoria);
+  const desc     = l.descricao || l.subcategoria || l.categoria;
+  const fixoBadge = l._fixo ? `<span class="badge-fixo">fixo</span>` : '';
+  const clickFn  = l._fixo ? `irPara('agenda')` : `abrirLancamento('${l.id}')`;
   return `
-    <div class="transaction-item" onclick="abrirLancamento('${l.id}')">
+    <div class="transaction-item" onclick="${clickFn}">
       <div class="transaction-dot" style="background:${cor}1a;color:${cor}">
         ${iconCat(l.categoria)}
       </div>
       <div class="transaction-info">
-        <div class="transaction-desc">${esc(desc)}</div>
+        <div class="transaction-desc">${esc(desc)}${fixoBadge}</div>
         <div class="transaction-meta">${formatarDataBR(l.data)} · ${esc(l.categoria)}${l.subcategoria?' · '+esc(l.subcategoria):''} · ${esc(l.conta)}</div>
       </div>
       <div class="transaction-valor ${l.tipo==='gasto'?'valor-gasto':'valor-receita'}">
@@ -997,7 +1215,8 @@ function getMetas() { return carregar('metas') || METAS_INICIAIS; }
 function salvarMetas(lista) { salvar('metas', lista); }
 
 function totalMeta(meta) {
-  return meta.movimentos.reduce((a, m) => a + (m.tipo === 'entrada' ? m.valor : -m.valor), 0);
+  const inicial = meta.saldoInicial || 0;
+  return inicial + meta.movimentos.reduce((a, m) => a + (m.tipo === 'entrada' ? m.valor : -m.valor), 0);
 }
 
 // ===== METAS — RENDER =====
@@ -1011,17 +1230,26 @@ function renderMetas() {
     const pct      = Math.min((guardado / meta.alvo) * 100, 100);
     const falta    = Math.max(meta.alvo - guardado, 0);
 
-    // Projeção: média dos últimos 3 movimentos de entrada
+    // Projeção
     const entradas = meta.movimentos.filter(m => m.tipo === 'entrada').slice(-3);
     let projecaoTxt = '';
-    if (entradas.length > 0 && falta > 0) {
-      const mediaDeposito = entradas.reduce((a,m) => a + m.valor, 0) / entradas.length;
-      if (mediaDeposito > 0) {
-        const mesesRestantes = Math.ceil(falta / mediaDeposito);
-        projecaoTxt = `~${mesesRestantes} depósito${mesesRestantes > 1 ? 's' : ''} para concluir`;
+    if (falta === 0) {
+      projecaoTxt = '🎉 Meta atingida!';
+    } else if (meta.prazo) {
+      const hoje = new Date(); hoje.setHours(0,0,0,0);
+      const prazoD = parseLocal(meta.prazo);
+      const diasRestantes = Math.ceil((prazoD - hoje) / 86400000);
+      if (diasRestantes < 0) {
+        projecaoTxt = `Prazo vencido (${formatarDataBR(meta.prazo)})`;
+      } else {
+        projecaoTxt = `Prazo: ${formatarDataBR(meta.prazo)} — ${diasRestantes} dia${diasRestantes !== 1 ? 's' : ''}`;
       }
-    } else if (falta === 0) {
-      projecaoTxt = 'Meta atingida!';
+    } else if (entradas.length > 0) {
+      const media = entradas.reduce((a,m) => a + m.valor, 0) / entradas.length;
+      if (media > 0) {
+        const deps = Math.ceil(falta / media);
+        projecaoTxt = `~${deps} depósito${deps !== 1 ? 's' : ''} para concluir`;
+      }
     }
 
     const movs = meta.movimentos.slice().reverse().slice(0, 5);
@@ -1054,6 +1282,12 @@ function renderMetas() {
                   style="flex:1;justify-content:center">
             ${icon('arrow-down',15)} Retirar
           </button>
+          <button class="btn-icon" onclick="abrirModalMetaCrud('${meta.id}')" title="Editar meta" style="padding:8px">
+            ${icon('edit',16)}
+          </button>
+          <button class="btn-icon" onclick="pedirApagarMeta('${meta.id}')" title="Apagar meta" style="padding:8px">
+            ${icon('trash',16)}
+          </button>
         </div>
         ${movs.length ? `
           <div class="meta-historico-titulo">Últimos movimentos</div>
@@ -1080,20 +1314,12 @@ function atualizarAtalhoMetas() {
   const el = document.getElementById('dash-metas-resumo');
   if (!el) return;
   const metas = getMetas();
-  el.innerHTML = metas.map(m => {
+  const partes = metas.map(m => {
     const guardado = Math.max(totalMeta(m), 0);
     const pct = Math.min((guardado / m.alvo) * 100, 100);
-    return `
-      <div style="margin-bottom:6px">
-        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
-          <span style="color:var(--text-muted);font-weight:600">${esc(m.nome)}</span>
-          <span style="color:var(--text);font-weight:700">${R$(guardado)}</span>
-        </div>
-        <div class="meta-progress-bg" style="height:5px">
-          <div class="meta-progress-fill" style="width:${pct}%;background:${m.cor}"></div>
-        </div>
-      </div>`;
-  }).join('');
+    return `${m.nome.split(' ')[0]}: ${pct.toFixed(0)}%`;
+  });
+  el.textContent = partes.join(' · ');
 }
 
 // ===== MODAL META — DEPOSITAR / RETIRAR =====
@@ -1408,4 +1634,64 @@ function preencherComSugestao(id) {
     document.getElementById('input-valor').focus();
   }, 50);
   toast('Campos preenchidos com base no lançamento anterior. Ajuste o valor.');
+}
+
+// ===== META CRUD (criar / editar / apagar metas) =====
+function abrirModalMetaCrud(id = null) {
+  metaCrudEditando = id;
+  const titulo = document.getElementById('modal-mcrud-titulo');
+  if (id) {
+    const m = getMetas().find(x => x.id === id);
+    if (!m) return;
+    titulo.textContent = 'Editar Meta';
+    document.getElementById('mcrud-nome').value          = m.nome;
+    document.getElementById('mcrud-desc').value          = m.descricao || '';
+    document.getElementById('mcrud-alvo').value          = m.alvo;
+    document.getElementById('mcrud-cor').value           = m.cor || '#4f9cf9';
+    document.getElementById('mcrud-saldo-inicial').value = m.saldoInicial || 0;
+    document.getElementById('mcrud-prazo').value         = m.prazo || '';
+  } else {
+    titulo.textContent = 'Nova Meta';
+    document.getElementById('mcrud-nome').value          = '';
+    document.getElementById('mcrud-desc').value          = '';
+    document.getElementById('mcrud-alvo').value          = '';
+    document.getElementById('mcrud-cor').value           = '#4f9cf9';
+    document.getElementById('mcrud-saldo-inicial').value = 0;
+    document.getElementById('mcrud-prazo').value         = '';
+  }
+  document.getElementById('modal-meta-crud').classList.remove('hidden');
+}
+
+function salvarMetaCrud() {
+  const nome         = document.getElementById('mcrud-nome').value.trim();
+  const desc         = document.getElementById('mcrud-desc').value.trim();
+  const alvo         = parseFloat(document.getElementById('mcrud-alvo').value);
+  const cor          = document.getElementById('mcrud-cor').value;
+  const saldoInicial = parseFloat(document.getElementById('mcrud-saldo-inicial').value) || 0;
+  const prazo        = document.getElementById('mcrud-prazo').value;
+
+  if (!nome || !alvo || alvo <= 0) { toast('Preencha nome e valor da meta.'); return; }
+
+  const metas = getMetas();
+  if (metaCrudEditando) {
+    const idx = metas.findIndex(m => m.id === metaCrudEditando);
+    if (idx >= 0) metas[idx] = { ...metas[idx], nome, descricao: desc, alvo, cor, saldoInicial, prazo };
+  } else {
+    metas.push({ id: 'meta_' + Date.now(), nome, descricao: desc, alvo, cor, saldoInicial, prazo, movimentos: [] });
+  }
+  salvarMetas(metas);
+  fecharModal('modal-meta-crud');
+  renderMetas();
+  toast(`Meta "${nome}" salva.`);
+}
+
+function pedirApagarMeta(id) {
+  const m = getMetas().find(x => x.id === id);
+  if (!m) return;
+  confirmar('Apagar meta', `Apagar a meta "${m.nome}" e todo o histórico de movimentos?`, () => {
+    salvarMetas(getMetas().filter(x => x.id !== id));
+    fecharModal('modal-confirmacao');
+    renderMetas();
+    toast('Meta apagada.');
+  });
 }
